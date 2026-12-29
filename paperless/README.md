@@ -11,15 +11,16 @@ Paperless-ngx is a self-hosted document management system. It scans, OCRs, index
 5. [Managing the Service](#managing-the-service)
 6. [Management Script Commands](#management-script-commands)
 7. [Connecting to Paperless-ngx](#connecting-to-paperless-ngx)
-8. [Usage Examples](#usage-examples)
-9. [Configuration](#configuration)
-10. [Running Without systemd](#running-without-systemd)
-11. [Data Persistence and Backups](#data-persistence-and-backups)
-12. [Health Checks](#health-checks)
-13. [Troubleshooting](#troubleshooting)
-14. [Security Notes](#security-notes)
-15. [Uninstall](#uninstall)
-16. [Additional Resources](#additional-resources)
+8. [HTTPS on the Local Network](#https-on-the-local-network)
+9. [Usage Examples](#usage-examples)
+10. [Configuration](#configuration)
+11. [Running Without systemd](#running-without-systemd)
+12. [Data Persistence and Backups](#data-persistence-and-backups)
+13. [Health Checks](#health-checks)
+14. [Troubleshooting](#troubleshooting)
+15. [Security Notes](#security-notes)
+16. [Uninstall](#uninstall)
+17. [Additional Resources](#additional-resources)
 
 ---
 
@@ -34,7 +35,7 @@ Paperless-ngx is a self-hosted document management system. It scans, OCRs, index
 | Service user | `paperless` |
 | systemd unit | `paperless.service` |
 | Network mode | bridge (`paperless-network`) |
-| Web UI and API | `http://localhost:8000` (this machine only) |
+| Web UI and API | `http://localhost:8000` (this machine only), or `https://<hostname>.lan:8000` with [HTTPS](#https-on-the-local-network) |
 | Data path | `/opt/paperless/.local/share/paperless-data` |
 | Database path | `/opt/paperless/.local/share/paperless-db-data` |
 | Broker path | `/opt/paperless/.local/share/paperless-broker-data` |
@@ -59,7 +60,7 @@ The database and broker are not published to the host. The broker is separate fr
 |------|---------|--------------|
 | `paperless.sh` | Container management script (`start`, `stop`, `status`, `health`) | `/opt/paperless/paperless.sh` |
 | `paperless.service` | systemd unit file | `/etc/systemd/system/paperless.service` |
-| `install.sh` | One-time installation script (requires root) | Not installed |
+| `install.sh` | Installation script (requires root); optionally installs a certificate | Not installed |
 | `README.md` | This document | Not installed |
 
 ---
@@ -95,6 +96,7 @@ The database and broker are not published to the host. The broker is separate fr
 4. Copies `paperless.sh` to `/opt/paperless/` and makes it executable
 5. Copies `paperless.service` to `/etc/systemd/system/`
 6. Reloads systemd and enables the service to start on boot
+7. If you pass a certificate and key, copies them to `/opt/paperless/certs/`
 
 ---
 
@@ -159,6 +161,51 @@ docker exec -it paperless createsuperuser
 
 ---
 
+## HTTPS on the Local Network
+
+Paperless serves HTTPS itself when `cert.pem` and `key.pem` exist in `/opt/paperless/certs`. Without them it stays on plain HTTP, reachable from this machine only.
+
+With them, the service listens on all IPv4 interfaces and expects to be reached at `https://<hostname>.lan:8000` or `https://localhost:8000`. The `.lan` suffix comes from your router's DNS. If yours differs, set `PAPERLESS_URL` in `paperless.sh`.
+
+**Create the administrator account before enabling HTTPS**, so that nobody else on the network can claim it.
+
+1. Issue a certificate with [mkcert](https://github.com/FiloSottile/mkcert) that covers the name other machines will use:
+
+   ```bash
+   mkdir -p "$HOME/.local/share/dev-certs"
+   chmod 700 "$HOME/.local/share/dev-certs"
+   mkcert -install
+
+   mkcert \
+     -cert-file "$HOME/.local/share/dev-certs/$(hostname -s).pem" \
+     -key-file "$HOME/.local/share/dev-certs/$(hostname -s)-key.pem" \
+     "$(hostname -s).lan" localhost 127.0.0.1 ::1
+   ```
+
+2. Install it and restart the service:
+
+   ```bash
+   cd /path/to/Data/paperless
+   sudo ./install.sh \
+     "$HOME/.local/share/dev-certs/$(hostname -s).pem" \
+     "$HOME/.local/share/dev-certs/$(hostname -s)-key.pem"
+   sudo systemctl restart paperless.service
+   ```
+
+3. Install the CA certificate on each client device. Find its directory with `mkcert -CAROOT` and copy **only `rootCA.pem`**. Never copy `rootCA-key.pem`: anyone holding it can impersonate any site to devices that trust your CA.
+
+   | Client | Note |
+   |--------|------|
+   | iOS | Install the profile, then enable full trust under Certificate Trust Settings |
+   | Android | Browsers generally accept a user-installed CA; some apps do not |
+   | Firefox | May need the CA imported into its own certificate store |
+
+To renew, issue the certificate again and repeat step 2. To turn HTTPS off, remove `/opt/paperless/certs` and restart the service.
+
+**Keep it on your network:** do not forward port 8000 on your router, and check that UPnP has not done so. Every device on your LAN can reach the port. `ufw` rules do not restrict ports published by Docker. A DHCP reservation keeps the machine's address stable.
+
+---
+
 ## Usage Examples
 
 ### Add a document through the consume folder
@@ -192,8 +239,9 @@ Settings are variables at the top of `paperless.sh`. Edit the installed copy (or
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `PORT_WEB` | `8000` | Host port for the web UI |
-| `BIND_ADDRESS` | `127.0.0.1` | Set to `0.0.0.0` to allow access from other machines |
-| `PAPERLESS_URL` | empty | The URL you browse to, without a trailing slash. Set it for access under any name other than `localhost` |
+| `BIND_ADDRESS` | empty | Empty means `0.0.0.0` with HTTPS and `127.0.0.1` without |
+| `PAPERLESS_URL` | empty | The URL you browse to, without a trailing slash. Empty means `https://<hostname>.lan:8000` with HTTPS and unset without |
+| `TLS_CERT_DIR` | `$HOME/certs` | Directory holding `cert.pem` and `key.pem` (`/opt/paperless/certs` for the service) |
 | `OCR_LANGUAGE` | `eng` | Tesseract language code for OCR. The image includes `eng`, `deu`, `fra`, `ita`, and `spa` |
 
 The time zone is read from the host's `/etc/timezone` and falls back to UTC.
@@ -274,7 +322,7 @@ sudo -u paperless /opt/paperless/paperless.sh health
 docker ps --filter name=paperless --format '{{.Names}}: {{.Status}}'
 
 # Test the web UI directly
-curl -s -o /dev/null -w '%{http_code}\n' -L http://127.0.0.1:8000
+curl -s -o /dev/null -w '%{http_code}\n' -L http://localhost:8000   # https:// with HTTPS enabled
 
 # View container logs
 docker logs paperless
@@ -282,7 +330,7 @@ docker logs paperless
 
 Expected:
 
-- The built-in check prints `Paperless is healthy and accessible at http://localhost:8000`.
+- The built-in check prints `Paperless is healthy and accessible at` followed by the URL.
 - All three containers report `(healthy)`.
 - `curl` prints `200`.
 
@@ -313,9 +361,9 @@ sudo systemctl restart paperless.service
 
 ### `Bad Request (400)` or a CSRF error from another machine
 
-**Cause:** The address in the browser does not match what Paperless expects.
+**Cause:** The address in the browser does not match what Paperless expects. With HTTPS, use the host name in `PAPERLESS_URL` or `localhost`, not the IP address or another name.
 
-**Fix:** In `/opt/paperless/paperless.sh`, set `BIND_ADDRESS="0.0.0.0"` and set `PAPERLESS_URL` to the exact URL you browse to, then restart:
+**Fix:** Browse to that URL, or set `PAPERLESS_URL` in `/opt/paperless/paperless.sh` to the exact URL you use (the certificate must cover its name), then restart:
 
 ```bash
 sudo systemctl restart paperless.service
@@ -350,8 +398,8 @@ sudo systemctl restart paperless.service
 ## Security Notes
 
 - This setup is for **local development only**. Think carefully before storing real personal documents in it.
-- The web UI listens on `127.0.0.1` only. The first visitor creates the administrator account, so create it before changing `BIND_ADDRESS`.
-- Endpoints use plain HTTP with no TLS. Put a TLS reverse proxy in front before using it across a network.
+- Without a certificate the web UI uses plain HTTP and listens on `127.0.0.1` only. The first visitor creates the administrator account, so create it before exposing the service.
+- With [HTTPS](#https-on-the-local-network) it is reachable from your whole local network. It is not meant to be exposed to the internet.
 - The database password is `paperless`, set in `paperless.sh`. The database is only reachable on `paperless-network`. Changing the password after the first start also requires changing it inside PostgreSQL.
 - The secret key is generated on first start and readable only by the `paperless` user. It is not stored in this repository.
 - Documents are stored unencrypted on disk.
