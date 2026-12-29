@@ -14,6 +14,16 @@ Management scripts to run the .NET Aspire Dashboard as a systemd service. Provid
 
 See [aspire-dashboard/README.md](aspire-dashboard/README.md) for detailed setup and usage instructions.
 
+### auth0-mock/
+Management scripts to run [auth0-mock](https://github.com/sergiught/auth0-mock), a local stand-in for Auth0, as a systemd service.
+
+- Systemd service integration with auto-start on boot
+- Token, JWKS, discovery, and Management API endpoints on ports 8443 (HTTPS) and 8080 (HTTP), localhost only
+- Persistent signing key and certificate, optional seed file
+- Installation, uninstall, and management scripts
+
+See [auth0-mock/README.md](auth0-mock/README.md) for detailed setup and usage instructions.
+
 ### azurite/
 Management scripts to run the Azure Storage Emulator (Azurite) as a systemd service. Provides local Azure Blob, Queue, and Table storage for development and testing.
 

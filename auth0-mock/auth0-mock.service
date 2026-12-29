@@ -1,0 +1,20 @@
+[Unit]
+Description=Auth0 Mock Server Container
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/auth0-mock/auth0-mock.sh start
+ExecStop=/opt/auth0-mock/auth0-mock.sh stop
+ExecReload=/opt/auth0-mock/auth0-mock.sh status
+RemainAfterExit=true
+User=auth0-mock
+Group=auth0-mock
+TimeoutStartSec=60
+TimeoutStopSec=30
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
