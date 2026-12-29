@@ -74,6 +74,12 @@ When adding a new service to this repository, use the `azurite/` directory as th
 
 ## Services Overview
 
+### auth0-mock/
+Local stand-in for Auth0 (tokens, JWKS, Management API)
+- Image: `docker.io/sergiught/auth0-mock:0.237.0` (pinned)
+- Ports 8443 (HTTPS) and 8080 (HTTP), bound to `127.0.0.1` because the admin API is unauthenticated
+- Data path: `/opt/auth0-mock/.local/share/auth0-mock-data` (signing key, certificate, seed file)
+
 ### azurite/
 Azure Storage Emulator
 - Image: `mcr.microsoft.com/azure-storage/azurite:latest`

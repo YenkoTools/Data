@@ -7,6 +7,7 @@ Welcome to the **Data Tools** wiki. This project provides management scripts and
 | Section | Description | Ports |
 |---------|-------------|-------|
 | [Aspire Dashboard](Aspire-Dashboard) | .NET Aspire Dashboard for telemetry visualization | 18888, 18889, 18890 |
+| [Auth0 Mock](Auth0-Mock) | Local stand-in for Auth0 authentication and Management API | 8080, 8443 |
 | [Azurite](Azurite) | Azure Storage Emulator (Blob, Queue, Table) | 10000, 10001, 10002 |
 | [Docker / WSL2 Setup](Docker-WSL2-Setup) | Guide to installing Docker CLI in WSL2 on Windows 11 | — |
 | [Dockhand](Dockhand) | Modern Docker management UI with container and stack orchestration | 3000 |
