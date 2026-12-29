@@ -76,6 +76,7 @@ Management scripts to run Paperless-ngx, a self-hosted document management syste
 - Systemd service integration with auto-start on boot
 - Web UI and REST API on port 8000 (localhost only by default)
 - Dedicated PostgreSQL (`paperless-db`) and Valkey broker (`paperless-broker`) containers on a private Docker network
+- Optional HTTPS access from the local network with your own certificate
 - Document consume and export folders, persistent data storage, and health check monitoring
 
 See [paperless/README.md](paperless/README.md) for detailed setup and usage instructions.

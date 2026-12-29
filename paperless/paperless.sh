@@ -3,8 +3,9 @@
 CONTAINER_NAME="paperless"
 IMAGE="ghcr.io/paperless-ngx/paperless-ngx:latest"
 PORT_WEB=8000
-BIND_ADDRESS="127.0.0.1"   # set to 0.0.0.0 to allow access from other machines
-PAPERLESS_URL=""           # e.g. http://myhost:8000; set when not browsing via localhost
+BIND_ADDRESS=""            # empty: 0.0.0.0 with TLS, otherwise 127.0.0.1
+PAPERLESS_URL=""           # empty: https://<hostname>.lan:$PORT_WEB with TLS, otherwise unset
+TLS_CERT_DIR="$HOME/certs" # TLS is enabled when cert.pem and key.pem exist here
 OCR_LANGUAGE="eng"
 DATA_PATH="$HOME/.local/share/paperless-data"
 SECRET_KEY_FILE="$HOME/.config/paperless/secret_key"
@@ -22,6 +23,24 @@ DB_DATA_PATH="$HOME/.local/share/paperless-db-data"
 BROKER_CONTAINER_NAME="paperless-broker"
 BROKER_IMAGE="docker.io/valkey/valkey:9-alpine"
 BROKER_DATA_PATH="$HOME/.local/share/paperless-broker-data"
+
+configure_tls() {
+    TLS_ENABLED=false
+    SCHEME="http"
+
+    if [ -f "$TLS_CERT_DIR/cert.pem" ] && [ -f "$TLS_CERT_DIR/key.pem" ]; then
+        TLS_ENABLED=true
+        SCHEME="https"
+        : "${BIND_ADDRESS:=0.0.0.0}"
+        : "${PAPERLESS_URL:=https://$(hostname -s).lan:${PORT_WEB}}"
+    elif [ -e "$TLS_CERT_DIR/cert.pem" ] || [ -e "$TLS_CERT_DIR/key.pem" ]; then
+        # Half a certificate pair is a mistake; do not fall back to plain HTTP
+        echo "Error: $TLS_CERT_DIR needs both cert.pem and key.pem"
+        return 1
+    else
+        : "${BIND_ADDRESS:=127.0.0.1}"
+    fi
+}
 
 ensure_secret_key() {
     # Generated once and kept outside the repository; changing it ends all sessions
@@ -89,6 +108,8 @@ start_database() {
 }
 
 start_container() {
+    configure_tls || return 1
+
     # Ensure network exists
     if ! docker network inspect $NETWORK_NAME >/dev/null 2>&1; then
         docker network create $NETWORK_NAME
@@ -110,6 +131,22 @@ start_container() {
     local url_args=()
     [ -n "$PAPERLESS_URL" ] && url_args=(-e "PAPERLESS_URL=$PAPERLESS_URL")
 
+    local tls_args=()
+    if $TLS_ENABLED; then
+        tls_args=(
+            -v "$TLS_CERT_DIR:/certs:ro"
+            -e GRANIAN_SSL_CERTIFICATE=/certs/cert.pem
+            -e GRANIAN_SSL_KEYFILE=/certs/key.pem
+            # Browsers split cookies into several headers over HTTP/2, which
+            # Django 5.2 joins wrongly, so every login fails the CSRF check
+            -e GRANIAN_HTTP=1
+        )
+    fi
+
+    # The container health check skips verification: it only tests liveness over loopback
+
+    # Browsers share cookies across ports, so the cookie prefix avoids clashes with
+    # other apps on this host name.
     # USERMAP_* makes files in the mounted directories belong to the service user.
     # The key is passed by name so its value stays out of the process list
     PAPERLESS_SECRET_KEY="$(cat "$SECRET_KEY_FILE")" docker run -d \
@@ -124,6 +161,7 @@ start_container() {
         -e USERMAP_UID=$(id -u) \
         -e USERMAP_GID=$(id -g) \
         -e PAPERLESS_SECRET_KEY \
+        -e PAPERLESS_COOKIE_PREFIX=paperless_ \
         -e PAPERLESS_REDIS=redis://${BROKER_CONTAINER_NAME}:6379 \
         -e PAPERLESS_DBENGINE=postgresql \
         -e PAPERLESS_DBHOST=$DB_CONTAINER_NAME \
@@ -133,14 +171,15 @@ start_container() {
         -e "PAPERLESS_TIME_ZONE=$(cat /etc/timezone 2>/dev/null || echo UTC)" \
         -e "PAPERLESS_OCR_LANGUAGE=$OCR_LANGUAGE" \
         "${url_args[@]}" \
-        --health-cmd "curl -fsS -L --max-time 2 http://localhost:8000 || exit 1" \
+        "${tls_args[@]}" \
+        --health-cmd "curl -fsSk -L --max-time 2 ${SCHEME}://localhost:8000 || exit 1" \
         --health-interval 30s \
         --health-timeout 10s \
         --health-retries 5 \
         --health-start-period 120s \
         "$IMAGE" || return 1
 
-    echo "Paperless container started successfully."
+    echo "Paperless container started successfully at ${PAPERLESS_URL:-http://localhost:${PORT_WEB}}"
 }
 
 stop_container() {
@@ -157,6 +196,8 @@ status_container() {
 
 check_health() {
     echo "Checking Paperless container health..."
+
+    configure_tls || return 1
 
     for container in $BROKER_CONTAINER_NAME $DB_CONTAINER_NAME $CONTAINER_NAME; do
         if ! docker ps --format "{{.Names}}" | grep -q "^${container}$"; then
@@ -175,12 +216,13 @@ check_health() {
         return 1
     fi
 
-    if ! curl -sf -L --max-time 5 "http://127.0.0.1:${PORT_WEB}" >/dev/null 2>&1; then
+    # -k: the service user need not trust the local CA for a loopback liveness test
+    if ! curl -sfk -L --max-time 5 "${SCHEME}://localhost:${PORT_WEB}" >/dev/null 2>&1; then
         echo "Paperless web UI is not responding (it can take a few minutes on first start)"
         return 1
     fi
 
-    echo "Paperless is healthy and accessible at http://localhost:${PORT_WEB}"
+    echo "Paperless is healthy and accessible at ${PAPERLESS_URL:-http://localhost:${PORT_WEB}}"
     return 0
 }
 

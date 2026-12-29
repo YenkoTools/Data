@@ -9,6 +9,15 @@ fi
 SERVICE_USER="paperless"
 INSTALL_DIR="/opt/paperless"
 
+# Optional: a certificate and key to enable HTTPS
+TLS_CERT="$1"
+TLS_KEY="$2"
+
+if [ "$#" -ne 0 ] && { [ "$#" -ne 2 ] || [ ! -f "$TLS_CERT" ] || [ ! -f "$TLS_KEY" ]; }; then
+    echo "Usage: sudo $0 [<cert.pem> <key.pem>]"
+    exit 1
+fi
+
 if id "$SERVICE_USER" &>/dev/null; then
     echo "User '$SERVICE_USER' already exists, continuing..."
 else
@@ -28,6 +37,12 @@ cp -v paperless.sh "$INSTALL_DIR/"
 chmod +x "$INSTALL_DIR/paperless.sh"
 
 cp -v paperless.service /etc/systemd/system/
+
+if [ -n "$TLS_CERT" ]; then
+    install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 700 "$INSTALL_DIR/certs"
+    install -v -o "$SERVICE_USER" -g "$SERVICE_USER" -m 644 "$TLS_CERT" "$INSTALL_DIR/certs/cert.pem"
+    install -v -o "$SERVICE_USER" -g "$SERVICE_USER" -m 600 "$TLS_KEY" "$INSTALL_DIR/certs/key.pem"
+fi
 
 systemctl daemon-reexec
 systemctl daemon-reload
