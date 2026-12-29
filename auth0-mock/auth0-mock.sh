@@ -7,7 +7,7 @@ PORT_HTTP=8080
 PORT_HTTPS=8443
 ISSUER_URL="https://localhost:${PORT_HTTPS}/"
 DEFAULT_AUDIENCE="https://localhost:${PORT_HTTPS}/api/v2/"
-MGMT_STORE="false"         # true: the Management API remembers created objects until restart
+MGMT_STORE="true"          # true: the Management API remembers created objects until restart
 TLS_CERT_DIR="$HOME/certs" # cert.pem and key.pem here replace the generated certificate
 DATA_PATH="$HOME/.local/share/auth0-mock-data"
 

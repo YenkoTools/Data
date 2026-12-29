@@ -184,11 +184,16 @@ Create `/opt/auth0-mock/.local/share/auth0-mock-data/seed/seed.yaml`:
 expectations:
   - method: GET
     path: /api/v2/users/auth0|seed
+    override: true
     response:
       status: 200
       body:
         user_id: auth0|seed
 ```
+
+The [built-in management store](https://sergiu.dev/auth0-mock/guides/stored-data/) is on (`MGMT_STORE`), so a stub for a stored path such as users or roles needs `override: true`. Without it, the store answers instead of the stub.
+
+Once a client is created through the Management API, `/oauth/token` requires that client's `client_secret`.
 
 Restart the service to load it. See the [seed file guide](https://sergiu.dev/auth0-mock/guides/seed-file/) for claims, permissions, and MFA settings.
 
@@ -205,7 +210,7 @@ Settings are variables at the top of `auth0-mock.sh`. Edit the installed copy (o
 | `PORT_HTTPS` | `8443` | Host port for HTTPS |
 | `ISSUER_URL` | `https://localhost:8443/` | `iss` claim and discovery base URL |
 | `DEFAULT_AUDIENCE` | `https://localhost:8443/api/v2/` | `aud` claim when a request names none |
-| `MGMT_STORE` | `false` | `true` makes the Management API remember created objects until restart |
+| `MGMT_STORE` | `true` | `true` makes the Management API remember created objects until restart |
 | `TLS_CERT_DIR` | `$HOME/certs` | Directory holding your `cert.pem` and `key.pem` (`/opt/auth0-mock/certs` for the service) |
 
 ---
