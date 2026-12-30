@@ -288,6 +288,33 @@ Expected:
 
 **Fix:** Re-run `install.sh` with a certificate your machine trusts, then restart the service.
 
+### On Linux, `curl` works but the browser says the site is not secure
+
+**Cause:** Browsers can keep their own certificate store. `mkcert -install` does not reach all of them, including LibreWolf profiles under `~/.config/librewolf` and Flatpak browsers.
+
+**Fix:** Add the mkcert CA to the browser's store with `certutil` (package `libnss3-tools` on Debian and Ubuntu).
+
+1. Find the certificate stores. Each result's directory is one store:
+
+   ```bash
+   find ~/.config/librewolf ~/.librewolf ~/.var/app -name cert9.db 2>/dev/null
+   ```
+
+2. Add the CA to the store your browser uses, replacing `/path/to/store` with that directory:
+
+   ```bash
+   certutil -A -d sql:/path/to/store -t "C,," -n "mkcert development CA" \
+     -i "$(mkcert -CAROOT)/rootCA.pem"
+   ```
+
+3. Quit the browser completely, then reopen it.
+
+This makes the browser trust every certificate your mkcert CA signs. To undo it:
+
+```bash
+certutil -D -d sql:/path/to/store -n "mkcert development CA"
+```
+
 ### Log warns that `/admin0` can be reached from other machines
 
 **Cause:** The mock listens on all addresses inside the container. It cannot see that Docker publishes the ports on `127.0.0.1` only.
