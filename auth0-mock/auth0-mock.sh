@@ -8,6 +8,7 @@ PORT_HTTPS=8443
 ISSUER_URL="https://localhost:${PORT_HTTPS}/"
 DEFAULT_AUDIENCE="https://localhost:${PORT_HTTPS}/api/v2/"
 MGMT_STORE="true"          # true: the Management API remembers created objects until restart
+LOGIN_PAGE="true"          # true: /authorize shows a login form instead of signing in at once
 TLS_CERT_DIR="$HOME/certs" # cert.pem and key.pem here replace the generated certificate
 DATA_PATH="$HOME/.local/share/auth0-mock-data"
 
@@ -50,6 +51,7 @@ start_container() {
         -e "ISSUER_URL=$ISSUER_URL" \
         -e "DEFAULT_AUDIENCE=$DEFAULT_AUDIENCE" \
         -e "MGMT_STORE=$MGMT_STORE" \
+        -e "LOGIN_PAGE=$LOGIN_PAGE" \
         -e TLS_CACHE_DIR=/data/tls \
         -e SIGNING_KEY_FILE=/data/signing-key.pem \
         -v "$DATA_PATH/tls:/data/tls" \
