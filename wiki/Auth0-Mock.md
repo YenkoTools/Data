@@ -211,6 +211,7 @@ Settings are variables at the top of `auth0-mock.sh`. Edit the installed copy (o
 | `ISSUER_URL` | `https://localhost:8443/` | `iss` claim and discovery base URL |
 | `DEFAULT_AUDIENCE` | `https://localhost:8443/api/v2/` | `aud` claim when a request names none |
 | `MGMT_STORE` | `true` | `true` makes the Management API remember created objects until restart |
+| `LOGIN_PAGE` | `true` | `true` makes a logged-out `/authorize` show a [login form](https://sergiu.dev/auth0-mock/reference/configuration/) instead of signing in at once |
 | `TLS_CERT_DIR` | `$HOME/certs` | Directory holding your `cert.pem` and `key.pem` (`/opt/auth0-mock/certs` for the service) |
 
 ---
