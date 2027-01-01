@@ -1,5 +1,6 @@
 # Loaded into the management store each time auth0-mock starts.
 # Both ends of a relation must be listed here, or nothing under "management" loads.
+# Passwords are public test values. Never put a real one here.
 management:
   organizations:
     - id: org_acme
@@ -12,14 +13,17 @@ management:
   users:
     - user_id: auth0|jkulba
       email: jkulba@gmail.com
+      password: TestPassw0rd!
       email_verified: true
       connection: Username-Password-Authentication
     - user_id: auth0|mary.martin
       email: mary.martin@mail.com
+      password: TestPassw0rd!
       email_verified: true
       connection: Username-Password-Authentication
     - user_id: auth0|jim.smith
       email: jim.smith@mail.com
+      password: TestPassw0rd!
       email_verified: true
       connection: Username-Password-Authentication
 
