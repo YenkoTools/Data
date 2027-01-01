@@ -1,0 +1,31 @@
+# Loaded into the management store each time auth0-mock starts.
+# Both ends of a relation must be listed here, or nothing under "management" loads.
+management:
+  organizations:
+    - id: org_acme
+      name: acme
+      display_name: ACME
+    - id: org_ibm
+      name: ibm
+      display_name: IBM
+
+  users:
+    - user_id: auth0|jkulba
+      email: jkulba@gmail.com
+      email_verified: true
+      connection: Username-Password-Authentication
+    - user_id: auth0|mary.martin
+      email: mary.martin@mail.com
+      email_verified: true
+      connection: Username-Password-Authentication
+    - user_id: auth0|jim.smith
+      email: jim.smith@mail.com
+      email_verified: true
+      connection: Username-Password-Authentication
+
+  relations:
+    organizations/org_acme/members:
+      - auth0|jkulba
+    organizations/org_ibm/members:
+      - auth0|mary.martin
+      - auth0|jim.smith

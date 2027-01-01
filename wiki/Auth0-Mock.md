@@ -176,9 +176,15 @@ curl -k -X POST https://localhost:8443/oauth/token \
 
 Drop `-k` if the mock uses a certificate your machine trusts.
 
+### Seed organizations and users
+
+`auth0-mock/seed/seed.yaml` lists the organizations, users, and memberships to load at every start. Edit it, re-run `install.sh`, then restart the service.
+
+Both ends of a membership must be in the file. One bad entry under `management` stops all of it from loading. Check the result with `docker logs auth0-mock 2>&1 | grep seed`.
+
 ### Stub a Management API response
 
-Create `/opt/auth0-mock/.local/share/auth0-mock-data/seed/seed.yaml`:
+Add to `auth0-mock/seed/seed.yaml`:
 
 ```yaml
 expectations:
@@ -195,7 +201,7 @@ The [built-in management store](https://sergiu.dev/auth0-mock/guides/stored-data
 
 Once a client is created through the Management API, `/oauth/token` requires that client's `client_secret`.
 
-Restart the service to load it. See the [seed file guide](https://sergiu.dev/auth0-mock/guides/seed-file/) for claims, permissions, and MFA settings.
+Re-run `install.sh` and restart the service to load it. See the [seed file guide](https://sergiu.dev/auth0-mock/guides/seed-file/) for claims, permissions, and MFA settings.
 
 ---
 
@@ -234,9 +240,9 @@ docker run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:8443:8443 \
 |------|----------|
 | `signing-key.pem` | Token signing key, so tokens stay valid across restarts |
 | `tls/` | Generated certificate |
-| `seed/seed.yaml` | Optional seed file that you create |
+| `seed/seed.yaml` | Organizations and users loaded at start, installed from `auth0-mock/seed/seed.yaml` |
 
-Objects created through the Management API are held in memory and are lost on restart.
+Objects created through the Management API are held in memory and are lost on restart. Add the ones you want to keep to the [seed file](#seed-organizations-and-users).
 
 **Back up:**
 
