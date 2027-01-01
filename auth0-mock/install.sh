@@ -38,6 +38,15 @@ chmod +x "$INSTALL_DIR/auth0-mock.sh"
 
 cp -v auth0-mock.service /etc/systemd/system/
 
+# Organizations and users to load at each start. A replaced seed file is kept as seed.yaml~
+SEED_DIR="$INSTALL_DIR/.local/share/auth0-mock-data/seed"
+for dir in "$INSTALL_DIR/.local" "$INSTALL_DIR/.local/share" "${SEED_DIR%/seed}" "$SEED_DIR"; do
+    [ -d "$dir" ] || install -d -o "$SERVICE_USER" -g "$SERVICE_USER" "$dir"
+done
+if ! cmp -s seed/seed.yaml "$SEED_DIR/seed.yaml"; then
+    install -v --backup=simple -o "$SERVICE_USER" -g "$SERVICE_USER" -m 644 seed/seed.yaml "$SEED_DIR/seed.yaml"
+fi
+
 if [ -n "$TLS_CERT" ]; then
     install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 700 "$INSTALL_DIR/certs"
     install -v -o "$SERVICE_USER" -g "$SERVICE_USER" -m 644 "$TLS_CERT" "$INSTALL_DIR/certs/cert.pem"
