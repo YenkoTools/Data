@@ -33,3 +33,13 @@ management:
     organizations/org_ibm/members:
       - auth0|mary.martin
       - auth0|jim.smith
+    # Lets every seeded user into apps/org-admin in the Atlantic repo.
+    users/auth0|jkulba/permissions:
+      - resource_server_identifier: https://org-admin.example/api
+        permission_name: manage:organizations
+    users/auth0|mary.martin/permissions:
+      - resource_server_identifier: https://org-admin.example/api
+        permission_name: manage:organizations
+    users/auth0|jim.smith/permissions:
+      - resource_server_identifier: https://org-admin.example/api
+        permission_name: manage:organizations
